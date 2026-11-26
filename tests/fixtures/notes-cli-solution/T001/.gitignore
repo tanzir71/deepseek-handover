@@ -1,0 +1,4 @@
+# deepseek-handover run artifacts (logs, prompts)
+handover/.run/
+node_modules/
+notes.json

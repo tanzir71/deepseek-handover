@@ -1,0 +1,544 @@
+{
+  "schema": "deepseek-handover/v1",
+  "project": {
+    "name": "notes-cli",
+    "summary": "Command-line notes app with JSON file storage (worked example)",
+    "stack": "node-ts",
+    "requires": [
+      {
+        "name": "node",
+        "check": "node --version"
+      },
+      {
+        "name": "git",
+        "check": "git --version"
+      }
+    ],
+    "init": []
+  },
+  "executor": {
+    "model": "deepseek-flash",
+    "default_effort": "high",
+    "max_turns": 40,
+    "max_attempts": 3
+  },
+  "contracts": {
+    "files": [
+      "src/contracts/notes.ts",
+      "src/contracts/cli.ts",
+      "src/contracts/fakes.ts",
+      "src/contracts/note-store.contract.ts"
+    ],
+    "hashes": {
+      "src/contracts/notes.ts": "sha256:d0f41448ae09a6ff498fce40511d956320e820507106bb7670ec310d8adf10f4",
+      "src/contracts/cli.ts": "sha256:fc1043f92ffd4408d17ba344410a5ccda2552947efac15da2cc7187f66d75e5a",
+      "src/contracts/fakes.ts": "sha256:1d96fcefaca93854c90282a5d31ad6864ceb08cfa508e9a2468ea9bafb942bd2",
+      "src/contracts/note-store.contract.ts": "sha256:4fecc0cc6f6e97957f99f60f095ceb8022df387194c6aeee609944eeaf650459"
+    }
+  },
+  "modules": [
+    {
+      "name": "storage",
+      "paths": [
+        "src/storage/**"
+      ],
+      "provides": [
+        "JsonNoteStore"
+      ],
+      "consumes": []
+    },
+    {
+      "name": "core",
+      "paths": [
+        "src/core/**"
+      ],
+      "provides": [
+        "createNotesService"
+      ],
+      "consumes": []
+    },
+    {
+      "name": "cli",
+      "paths": [
+        "src/cli/**"
+      ],
+      "provides": [
+        "parseArgs",
+        "formatNotes",
+        "main"
+      ],
+      "consumes": [
+        "JsonNoteStore",
+        "createNotesService"
+      ]
+    }
+  ],
+  "seams": [
+    {
+      "id": "S001",
+      "producer": "storage",
+      "consumer": "core",
+      "symbols": [
+        "JsonNoteStore"
+      ],
+      "type": "contract-test"
+    },
+    {
+      "id": "S002",
+      "producer": "storage",
+      "consumer": "cli",
+      "symbols": [
+        "JsonNoteStore"
+      ],
+      "type": "compose"
+    },
+    {
+      "id": "S002-core",
+      "card": "S002",
+      "producer": "core",
+      "consumer": "cli",
+      "symbols": [
+        "createNotesService"
+      ],
+      "type": "compose"
+    }
+  ],
+  "phases": [
+    {
+      "id": 1,
+      "name": "Foundation"
+    },
+    {
+      "id": 2,
+      "name": "Modules"
+    },
+    {
+      "id": 3,
+      "name": "Integration"
+    }
+  ],
+  "baseline": [
+    {
+      "cmd": "node --test --test-reporter=tap tests/skeleton.test.ts",
+      "expect_contains": [
+        "# fail 0"
+      ]
+    }
+  ],
+  "always_allowed": [
+    "handover/PROGRESS.md",
+    "handover/BLOCKED.md"
+  ],
+  "protected": [
+    "handover/TASK-GRAPH.json",
+    "handover/cards/*",
+    "handover/*.ps1",
+    "handover/EXECUTOR-RULES.md",
+    "handover/00-OVERVIEW.md",
+    "handover/01-CONTRACTS.md",
+    "handover/STATE.json",
+    "handover/loop.config.json",
+    "handover/README.md"
+  ],
+  "cards": [
+    {
+      "id": "T001",
+      "type": "skeleton",
+      "title": "Create the walking skeleton",
+      "phase": 1,
+      "file": "cards/T001-walking-skeleton.md",
+      "requirements": [
+        "R1"
+      ],
+      "depends_on": [],
+      "effort": "high",
+      "budget": {
+        "max_turns": 60
+      },
+      "files": {
+        "create": [
+          "package.json",
+          "tsconfig.json",
+          "src/storage/json-store.ts",
+          "src/core/notes-service.ts",
+          "src/cli/parse-args.ts",
+          "src/cli/format.ts",
+          "src/cli/main.ts",
+          "src/cli/bin.ts",
+          "tests/skeleton.test.ts"
+        ],
+        "modify": [
+          ".gitignore"
+        ],
+        "read_only": [
+          "src/contracts/notes.ts",
+          "src/contracts/cli.ts"
+        ],
+        "forbidden": []
+      },
+      "verify": [
+        {
+          "cmd": "node --test --test-reporter=tap tests/skeleton.test.ts",
+          "expect_contains": [
+            "# pass 6",
+            "# fail 0"
+          ],
+          "timeout_sec": 120
+        }
+      ]
+    },
+    {
+      "id": "C1",
+      "type": "checkpoint",
+      "title": "Phase 1 checkpoint: skeleton is green",
+      "phase": 1,
+      "file": "cards/C1-skeleton-checkpoint.md",
+      "depends_on": [
+        "T001"
+      ],
+      "scope": "phase",
+      "effort": "high",
+      "files": {
+        "create": [],
+        "modify": [
+          ".gitignore",
+          "package.json",
+          "src/cli/bin.ts",
+          "src/cli/format.ts",
+          "src/cli/main.ts",
+          "src/cli/parse-args.ts",
+          "src/core/notes-service.ts",
+          "src/storage/json-store.ts",
+          "tests/skeleton.test.ts",
+          "tsconfig.json"
+        ]
+      },
+      "verify": [
+        {
+          "cmd": "node --test --test-reporter=tap tests/skeleton.test.ts",
+          "expect_contains": [
+            "# pass 6",
+            "# fail 0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T002",
+      "type": "build",
+      "title": "Implement JsonNoteStore",
+      "phase": 2,
+      "module": "storage",
+      "file": "cards/T002-json-note-store.md",
+      "requirements": [
+        "R1",
+        "R7"
+      ],
+      "depends_on": [
+        "C1"
+      ],
+      "effort": "high",
+      "parallel_safe": true,
+      "files": {
+        "create": [
+          "tests/storage/json-store.test.ts"
+        ],
+        "modify": [
+          "src/storage/json-store.ts"
+        ],
+        "read_only": [
+          "src/contracts/notes.ts"
+        ],
+        "forbidden": [
+          "package.json"
+        ]
+      },
+      "verify": [
+        {
+          "cmd": "node --test --test-reporter=tap tests/storage/json-store.test.ts",
+          "expect_contains": [
+            "# pass 5",
+            "# fail 0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T003",
+      "type": "build",
+      "title": "Implement NotesService",
+      "phase": 2,
+      "module": "core",
+      "file": "cards/T003-notes-service.md",
+      "requirements": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6"
+      ],
+      "depends_on": [
+        "C1"
+      ],
+      "effort": "high",
+      "parallel_safe": true,
+      "files": {
+        "create": [
+          "tests/core/notes-service.test.ts"
+        ],
+        "modify": [
+          "src/core/notes-service.ts"
+        ],
+        "read_only": [
+          "src/contracts/notes.ts",
+          "src/contracts/fakes.ts"
+        ],
+        "forbidden": [
+          "package.json"
+        ]
+      },
+      "verify": [
+        {
+          "cmd": "node --test --test-reporter=tap tests/core/notes-service.test.ts",
+          "expect_contains": [
+            "# pass 10",
+            "# fail 0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T004",
+      "type": "build",
+      "title": "Implement parseArgs",
+      "phase": 2,
+      "module": "cli",
+      "file": "cards/T004-parse-args.md",
+      "requirements": [
+        "R8"
+      ],
+      "depends_on": [
+        "C1"
+      ],
+      "effort": "high",
+      "parallel_safe": true,
+      "files": {
+        "create": [
+          "tests/cli/parse-args.test.ts"
+        ],
+        "modify": [
+          "src/cli/parse-args.ts"
+        ],
+        "read_only": [
+          "src/contracts/cli.ts"
+        ],
+        "forbidden": [
+          "package.json"
+        ]
+      },
+      "verify": [
+        {
+          "cmd": "node --test --test-reporter=tap tests/cli/parse-args.test.ts",
+          "expect_contains": [
+            "# pass 7",
+            "# fail 0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T005",
+      "type": "build",
+      "title": "Implement formatNotes",
+      "phase": 2,
+      "module": "cli",
+      "file": "cards/T005-format-notes.md",
+      "requirements": [
+        "R3"
+      ],
+      "depends_on": [
+        "C1"
+      ],
+      "effort": "low",
+      "parallel_safe": true,
+      "files": {
+        "create": [
+          "tests/cli/format.test.ts"
+        ],
+        "modify": [
+          "src/cli/format.ts"
+        ],
+        "read_only": [
+          "src/contracts/cli.ts"
+        ],
+        "forbidden": [
+          "package.json"
+        ]
+      },
+      "verify": [
+        {
+          "cmd": "node --test --test-reporter=tap tests/cli/format.test.ts",
+          "expect_contains": [
+            "# pass 2",
+            "# fail 0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "type": "checkpoint",
+      "title": "Phase 2 checkpoint: every module passes its unit tests",
+      "phase": 2,
+      "file": "cards/C2-modules-checkpoint.md",
+      "depends_on": [
+        "T002",
+        "T003",
+        "T004",
+        "T005"
+      ],
+      "scope": "phase",
+      "effort": "high",
+      "files": {
+        "create": [],
+        "modify": [
+          "src/cli/format.ts",
+          "src/cli/parse-args.ts",
+          "src/core/notes-service.ts",
+          "src/storage/json-store.ts",
+          "tests/cli/format.test.ts",
+          "tests/cli/parse-args.test.ts",
+          "tests/core/notes-service.test.ts",
+          "tests/storage/json-store.test.ts"
+        ]
+      },
+      "verify": [
+        {
+          "cmd": "node --test --test-reporter=tap tests/skeleton.test.ts tests/storage/json-store.test.ts tests/core/notes-service.test.ts tests/cli/parse-args.test.ts tests/cli/format.test.ts",
+          "expect_contains": [
+            "# pass 30",
+            "# fail 0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S001",
+      "type": "seam",
+      "seam": "S001",
+      "title": "Prove JsonNoteStore satisfies the NoteStore contract",
+      "phase": 3,
+      "file": "cards/S001-json-store-contract-test.md",
+      "requirements": [
+        "R1"
+      ],
+      "depends_on": [
+        "C2"
+      ],
+      "effort": "high",
+      "parallel_safe": true,
+      "files": {
+        "create": [
+          "tests/integration/json-store.contract.test.ts"
+        ],
+        "modify": [],
+        "read_only": [
+          "src/storage/json-store.ts",
+          "src/contracts/note-store.contract.ts"
+        ],
+        "forbidden": []
+      },
+      "verify": [
+        {
+          "cmd": "node --test --test-reporter=tap tests/integration/json-store.contract.test.ts",
+          "expect_contains": [
+            "# pass 4",
+            "# fail 0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S002",
+      "type": "seam",
+      "seam": "S002",
+      "title": "Compose the store and service into main and dispatch commands",
+      "phase": 3,
+      "file": "cards/S002-compose-cli.md",
+      "requirements": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8"
+      ],
+      "depends_on": [
+        "C2"
+      ],
+      "effort": "high",
+      "files": {
+        "create": [
+          "tests/e2e/cli.test.ts"
+        ],
+        "modify": [
+          "src/cli/main.ts"
+        ],
+        "read_only": [
+          "src/storage/json-store.ts",
+          "src/core/notes-service.ts",
+          "src/cli/format.ts"
+        ],
+        "forbidden": []
+      },
+      "verify": [
+        {
+          "cmd": "node --test --test-reporter=tap tests/e2e/cli.test.ts",
+          "expect_contains": [
+            "# pass 5",
+            "# fail 0"
+          ],
+          "timeout_sec": 180
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "type": "checkpoint",
+      "title": "Phase 3 checkpoint: full suite and CLI smoke test",
+      "phase": 3,
+      "file": "cards/C3-integration-checkpoint.md",
+      "depends_on": [
+        "S001",
+        "S002"
+      ],
+      "scope": "phase",
+      "effort": "high",
+      "files": {
+        "create": [],
+        "modify": [
+          "src/cli/main.ts",
+          "tests/e2e/cli.test.ts",
+          "tests/integration/json-store.contract.test.ts"
+        ]
+      },
+      "verify": [
+        {
+          "cmd": "node --test --test-reporter=tap tests/skeleton.test.ts tests/storage/json-store.test.ts tests/core/notes-service.test.ts tests/cli/parse-args.test.ts tests/cli/format.test.ts tests/integration/json-store.contract.test.ts tests/e2e/cli.test.ts",
+          "expect_contains": [
+            "# pass 39",
+            "# fail 0"
+          ],
+          "timeout_sec": 240
+        },
+        {
+          "cmd": "node src/cli/bin.ts help",
+          "expect_contains": [
+            "notes search <query>"
+          ]
+        }
+      ]
+    }
+  ]
+}

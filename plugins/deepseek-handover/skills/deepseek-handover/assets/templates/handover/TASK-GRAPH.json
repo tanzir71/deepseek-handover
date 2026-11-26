@@ -1,0 +1,44 @@
+{
+  "schema": "deepseek-handover/v1",
+  "project": {
+    "name": "{{APP_NAME}}",
+    "summary": "",
+    "stack": "",
+    "requires": [
+      { "name": "git", "check": "git --version" }
+    ],
+    "init": []
+  },
+  "executor": {
+    "model": "deepseek-flash",
+    "default_effort": "high",
+    "max_turns": 40,
+    "max_attempts": 3
+  },
+  "contracts": {
+    "files": [],
+    "hashes": {}
+  },
+  "modules": [],
+  "seams": [],
+  "phases": [
+    { "id": 1, "name": "Foundation" }
+  ],
+  "baseline": [],
+  "always_allowed": [
+    "handover/PROGRESS.md",
+    "handover/BLOCKED.md"
+  ],
+  "protected": [
+    "handover/TASK-GRAPH.json",
+    "handover/cards/*",
+    "handover/*.ps1",
+    "handover/EXECUTOR-RULES.md",
+    "handover/00-OVERVIEW.md",
+    "handover/01-CONTRACTS.md",
+    "handover/STATE.json",
+    "handover/loop.config.json",
+    "handover/README.md"
+  ],
+  "cards": []
+}

@@ -1,0 +1,12 @@
+{
+  "name": "tanzir71-skills",
+  "description": "Skills by Tanzir Rahman",
+  "owner": { "name": "Tanzir Rahman", "url": "https://tanziro.com" },
+  "plugins": [
+    {
+      "name": "deepseek-handover",
+      "source": "./plugins/deepseek-handover",
+      "description": "Plan full app builds for DeepSeek V4.1 Flash: contracts, build cards, pre-planned seam cards, checkpoints and a PowerShell run loop."
+    }
+  ]
+}
