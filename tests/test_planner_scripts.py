@@ -76,6 +76,22 @@ class ScaffoldTests(unittest.TestCase):
             self.assertEqual(len(backups), 1, "refreshed templates are backed up first")
             self.assertEqual((repo / "AGENTS.md").read_text().count("deepseek-handover executor pointer"), 1)
 
+    def test_loop_config_needs_no_api_key(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t) / "app"
+            self.assertEqual(run("scaffold.py", str(repo)).returncode, 0)
+            text = (repo / "handover" / "loop.config.json").read_text(encoding="utf-8")
+            cfg = json.loads(text)
+            self.assertEqual(cfg["harness"], "ide")
+            self.assertEqual(cfg["harnesses"]["ide"]["mode"], "manual")
+            self.assertIn("{PROMPT_FILE}", cfg["harnesses"]["ide"]["message"])
+            for needle in ("${env:", "API_KEY", "AUTH_TOKEN", "BASE_URL"):
+                self.assertNotIn(needle, text, "the handover must not require or pass credentials")
+            for name, preset in cfg["harnesses"].items():
+                self.assertFalse(preset.get("env"), f"preset {name} sets environment variables")
+            readme = (repo / "handover" / "README.md").read_text(encoding="utf-8")
+            self.assertNotIn("API_KEY", readme)
+
 
 class ValidateExampleTests(unittest.TestCase):
     def setUp(self):

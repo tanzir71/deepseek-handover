@@ -1,11 +1,16 @@
 {
-  "harness": "claude-code",
+  "harness": "ide",
   "session_timeout_min": 30,
   "max_session_restarts": 1,
   "stop_after_blocked": 2,
   "harnesses": {
+    "ide": {
+      "description": "The coding agent in your IDE, already configured with access to the executor model. The handover never asks for or sets an API key, endpoint or model. Run the loop in the IDE's terminal: for each card it writes handover/.run/PROMPT-<ID>.md, prints this message (and copies it to the clipboard) for you to send in a NEW agent chat, waits for Enter, then runs its own gate.",
+      "mode": "manual",
+      "message": "Read handover/.run/PREFIX.md (your rules and the project contracts). Then read the card in {PROMPT_FILE} and execute it exactly."
+    },
     "claude-code": {
-      "description": "Claude Code CLI pointed at DeepSeek's Anthropic-compatible endpoint (settings from api-docs.deepseek.com). The card arrives on stdin; rules + contracts are appended to the system prompt so they form a stable cached prefix.",
+      "description": "Claude Code CLI, started headless by the loop. It uses the model access Claude Code is already configured with; the loop sets no endpoint, key or model. The card arrives on stdin; rules + contracts are appended to the system prompt so they form a stable cached prefix.",
       "exe": "claude",
       "prompt_mode": "stdin",
       "args": [
@@ -20,18 +25,10 @@
         "--effort", "{EFFORT}",
         "--no-session-persistence"
       ],
-      "env": {
-        "ANTHROPIC_BASE_URL": "https://api.deepseek.com/anthropic",
-        "ANTHROPIC_AUTH_TOKEN": "${env:DEEPSEEK_API_KEY}",
-        "ANTHROPIC_MODEL": "deepseek-flash[1m]",
-        "ANTHROPIC_DEFAULT_OPUS_MODEL": "deepseek-flash[1m]",
-        "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek-flash[1m]",
-        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "deepseek-flash",
-        "CLAUDE_CODE_SUBAGENT_MODEL": "deepseek-flash"
-      }
+      "env": {}
     },
     "codex": {
-      "description": "Codex CLI configured for DeepSeek with DeepSeek's setup script (api-docs.deepseek.com, Codex integration). Flags vary by Codex version: confirm with 'codex exec --help' and edit these args.",
+      "description": "Codex CLI, started headless by the loop. It uses the model access Codex is already configured with; the loop sets no endpoint, key or model. Flags vary by Codex version: confirm with 'codex exec --help' and edit these args.",
       "exe": "codex",
       "prompt_mode": "file-ref",
       "args": [

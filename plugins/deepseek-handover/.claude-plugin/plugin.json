@@ -1,7 +1,7 @@
 {
   "name": "deepseek-handover",
   "displayName": "DeepSeek Handover",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Plan a full app build as contracts, build cards, pre-planned seam (integration) cards and checkpoints, then run it with DeepSeek V4.1 Flash one fresh session per card, with a PowerShell verify gate.",
   "author": { "name": "Tanzir Rahman", "url": "https://tanziro.com" },
   "homepage": "https://github.com/tanzir71/deepseek-handover",

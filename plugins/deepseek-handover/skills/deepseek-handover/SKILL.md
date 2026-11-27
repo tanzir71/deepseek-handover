@@ -1,6 +1,6 @@
 ---
 name: deepseek-handover
-description: Plans a complete application build for a cheaper executor model (DeepSeek V4.1 Flash, run through Claude Code, Codex or OpenCode) and writes a full handover package into the target repo - frozen contract source files, a dependency-ordered task graph, self-contained build cards, pre-planned seam (integration) cards, phase checkpoints, executor rules, a progress ledger and a PowerShell run loop with verification gates. Use when the user wants to hand an app or feature build to DeepSeek or another mid-tier coding model, asks for handover, handoff, recipe or spec files for an executor model, wants an app broken into atomic coding tasks with the joins planned in advance, or needs to repair a handover after the executor reported BLOCKED cards.
+description: Plans a complete application build for a cheaper executor model (DeepSeek V4.1 Flash, run through the coding agent in the user's IDE, Claude Code, Codex or OpenCode) and writes a full handover package into the target repo - frozen contract source files, a dependency-ordered task graph, self-contained build cards, pre-planned seam (integration) cards, phase checkpoints, executor rules, a progress ledger and a PowerShell run loop with verification gates. Use when the user wants to hand an app or feature build to DeepSeek or another mid-tier coding model, asks for handover, handoff, recipe or spec files for an executor model, wants an app broken into atomic coding tasks with the joins planned in advance, or needs to repair a handover after the executor reported BLOCKED cards.
 ---
 
 # DeepSeek Handover
@@ -44,7 +44,11 @@ Ask only for what is missing, in one message, at most three questions:
 2. Where it lives: target repo path, and whether it is new (greenfield) or existing (brownfield).
 3. Stack. Default by app type from `references/stack-notes/` (Next.js web app, Tauri + Rust
    desktop app, Node + TypeScript CLI/library, .NET Windows tool).
-4. Executor harness. Default: Claude Code pointed at DeepSeek's Anthropic-compatible endpoint.
+4. Executor harness. Default: the coding agent in the user's IDE (`ide` preset), which already
+   has access to the executor model.
+
+Never ask for an API key, endpoint or model credentials, and never put one in the handover.
+Model access is the executor agent's own configuration, done by the user outside the handover.
 
 If the user is away or says "your call", choose defaults and record them under **Assumptions** in
 `00-OVERVIEW.md`. If the user names competitors or reference apps, use them to shape the feature
@@ -89,9 +93,11 @@ Run Python as `python` (or `py -3` on Windows). The scripts use only the standar
    WARN and either fix it or accept it consciously. Repeat until there are no errors.
 9. **Run the executor-proof checklist** (below) on the skeleton card, every seam card and three
    other cards chosen at random, reading each as if you knew nothing else about the project.
-10. **Configure and hand over.** Set the harness in `handover/loop.config.json`
-    (see `references/deepseek-executor.md`). Commit the handover only if the user asked you to.
-    End with the final message described below.
+10. **Configure and hand over.** Set the harness in `handover/loop.config.json`: `ide` by
+    default, `claude-code` or `codex` only when the user wants the loop to start CLI sessions
+    itself (see `references/deepseek-executor.md`). Add no keys or credentials to any preset.
+    Commit the handover only if the user asked you to. End with the final message described
+    below.
 
 ## Workflow B: repair a handover
 
@@ -156,7 +162,7 @@ Read the card cold and answer each question. Any "no" means rewrite the card.
   smoke tests, baseline gate.
 - `references/escalation-protocol.md`: executor stop rules, BLOCKED format, loop behaviour on
   failure, planner repair moves, contract changes.
-- `references/deepseek-executor.md`: model facts, harness setup (Claude Code env vars, Codex),
+- `references/deepseek-executor.md`: model facts, harness setup (IDE agent, Claude Code, Codex),
   effort per card type, session hygiene, prompt caching, known failure modes.
 - `references/stack-notes/`: `node-ts.md`, `nextjs.md`, `tauri-rust.md`, `dotnet.md`.
 - `assets/example/notes-cli/`: a complete, validated handover for a small CLI app. Open it when
@@ -173,8 +179,9 @@ Planner side, in `<skill-dir>/scripts/` (Python 3.9+, stdlib only):
 
 Executor side, copied into `handover/` by scaffold (Windows PowerShell 5.1+ or PowerShell 7):
 
-- `run-loop.ps1`: init → baseline gate → next card → fresh executor session → verify →
-  commit or stash + BLOCKED → repeat. Flags: `-DryRun`, `-Card <ID>`, `-MaxCards <n>`.
+- `run-loop.ps1`: init → baseline gate → next card → fresh executor session (a new IDE agent
+  chat, or a CLI session the loop starts) → verify → commit or stash + BLOCKED → repeat. Flags:
+  `-DryRun`, `-Card <ID>`, `-MaxCards <n>`, `-Harness <name>`.
 - `verify.ps1 -Card <ID>`: scope check plus the card's commands; prints `GATE PASS <ID>` or
   `GATE FAIL <ID> <step>`.
 - `next-task.ps1 [-List]`, `init.ps1`, `lib.ps1` (shared functions), `loop.config.json`.
@@ -192,8 +199,8 @@ Keep it short:
 
 - What was planned: number of phases and of build, seam and checkpoint cards; contract files.
 - Assumptions you made.
-- How to run it, for example:
-  `$env:DEEPSEEK_API_KEY = "<key>"` then
+- How to run it, for example: in the IDE's terminal,
   `powershell -ExecutionPolicy Bypass -File handover\run-loop.ps1 -DryRun` (review the first
-  prompt) and then without `-DryRun`.
+  prompt), then without `-DryRun`. For each card, send the printed message in a new IDE agent
+  chat and press Enter when the agent is done. No API key or model setup is needed.
 - What to do when the loop stops on a blocked card: ask you to repair the handover.

@@ -48,21 +48,35 @@ what contracts plus seam cards target.
 
 ## 3. Harness setup
 
-### Claude Code (default, verified against DeepSeek's docs)
+Model access belongs to the executor agent. The user sets it up once, outside the handover: an
+IDE agent with a DeepSeek provider, or a CLI configured with DeepSeek's integration guide. The
+handover never asks for, stores or passes an API key, endpoint or model name, and no preset in
+`loop.config.json` sets one. Do not ask the user for a key.
 
-Source: <https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/>.
-`run-loop.ps1` sets these per session from `loop.config.json`; for interactive use set them
-yourself in PowerShell:
+### IDE agent (default: `ide` preset)
 
-```powershell
-$env:ANTHROPIC_BASE_URL = "https://api.deepseek.com/anthropic"
-$env:ANTHROPIC_AUTH_TOKEN = $env:DEEPSEEK_API_KEY
-$env:ANTHROPIC_MODEL = "deepseek-flash[1m]"
-$env:ANTHROPIC_DEFAULT_OPUS_MODEL = "deepseek-flash[1m]"
-$env:ANTHROPIC_DEFAULT_SONNET_MODEL = "deepseek-flash[1m]"
-$env:ANTHROPIC_DEFAULT_HAIKU_MODEL = "deepseek-flash"
-$env:CLAUDE_CODE_SUBAGENT_MODEL = "deepseek-flash"
-```
+The user runs `run-loop.ps1` in the IDE's terminal. The preset has `"mode": "manual"`. For each
+card the loop writes `handover/.run/PROMPT-<ID>.md`, prints the preset's `message` with its
+placeholders filled (and copies it to the clipboard), then waits for Enter. The user sends the
+message in a new agent chat, lets the agent finish, presses Enter, and the loop runs its own gate.
+
+- One new chat per card and per retry (section 5). A reused chat carries the history of the
+  previous card or failed attempt.
+- The loop prints the card's effort and turn budget. The user applies them if the IDE has those
+  settings. The loop cannot enforce `max_turns` or `session_timeout_min` in this mode; the gate
+  and the stop rules in EXECUTOR-RULES still apply.
+- The IDE agent's own permission settings apply instead of the CLI allow-lists. The scope gate
+  still rejects any change outside the card's files.
+- The loop refuses to start this preset without an interactive terminal (it has to wait for
+  Enter), except with `-DryRun`.
+
+### Claude Code CLI (`claude-code` preset, verified against DeepSeek's docs)
+
+The loop runs `claude -p` headless and adds no environment variables, so Claude Code uses the
+model access it is already configured with. For DeepSeek that is DeepSeek's guide
+(<https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/>), done once in the
+user's own Claude Code settings. Check it before the first run: a Claude Code that is not set up
+for DeepSeek runs the cards on its normal Claude model.
 
 - Keep every model slot on `deepseek-flash`. Names starting with `claude-opus` route to
   `deepseek-v4-pro` and bill at Pro rates.
@@ -77,19 +91,20 @@ Headless flags the loop uses (Claude Code CLI reference):
 reset/checkout/stash/clean, web tools), `--max-turns`, `--effort`, `--no-session-persistence`.
 The card arrives on stdin.
 
-### Codex CLI (configure first; flags not verified by DeepSeek)
+### Codex CLI (`codex` preset; flags not verified by DeepSeek)
 
-DeepSeek publishes a Codex setup (Responses API, provider id `deepseek`, model
-`deepseek-flash`) and a one-click PowerShell script:
-<https://api-docs.deepseek.com/quick_start/agent_integrations/codex/>. After setup, the
-`codex` preset in `loop.config.json` runs `codex exec` with the card file referenced in the
-prompt. Check `codex exec --help` for your version and adjust the preset's args.
+Codex uses the model access it is already configured with. DeepSeek publishes a Codex setup
+(Responses API, provider id `deepseek`, model `deepseek-flash`):
+<https://api-docs.deepseek.com/quick_start/agent_integrations/codex/>. The `codex` preset runs
+`codex exec` with the card file referenced in the prompt. Check `codex exec --help` for your
+version and adjust the preset's args.
 
 ### OpenCode and others
 
-DeepSeek lists OpenCode as an official V4.1 partner. Add a preset to `loop.config.json` with the
-non-interactive command of your version; use `prompt_mode: "file-ref"` so the prompt only tells
-the agent to read `handover/.run/PROMPT-<ID>.md`.
+DeepSeek lists OpenCode as an official V4.1 partner. For a chat-only agent, copy the `ide`
+preset. For a CLI, add a preset with the non-interactive command of your version and
+`prompt_mode: "file-ref"`, so the prompt only tells the agent to read
+`handover/.run/PROMPT-<ID>.md`. Either way, put no credentials in the preset.
 
 ## 4. Effort per card type
 
@@ -108,16 +123,21 @@ contexts. Start with these defaults and move individual cards up only after a fa
 - **Never resume a failed or looping session.** Restart from the card with a short note about
   the previous failure. Issue reports show that keeping a looping turn in history makes the next
   turn loop harder; removing it lets the request complete.
-- **Cap sessions** with `max_turns` and `session_timeout_min`. Restart instead of compacting.
+- **Cap sessions** with `max_turns` and `session_timeout_min` (CLI presets). In an IDE chat,
+  stop the agent yourself if it loops or runs long, then press Enter. Restart instead of
+  compacting.
 - Custom harnesses only: in thinking mode with tools, pass back each assistant message's
   `reasoning_content`, or the API returns 400. Set `max_tokens` generously.
 
 ## 6. Prompt layout and caching
 
 - `handover/.run/PREFIX.md` = `EXECUTOR-RULES.md` + `01-CONTRACTS.md`, byte-identical for every
-  card in a run. It goes into the system prompt (`--append-system-prompt-file`), so it is a
-  stable cached prefix at $0.006 per 1M tokens.
-- The card goes last (stdin). Never put timestamps, run ids or attempt counters in the prefix.
+  card in a run. With `claude-code` it goes into the system prompt
+  (`--append-system-prompt-file`), so it is a stable cached prefix at $0.006 per 1M tokens. With
+  `ide` and `codex` the agent reads it as its first file; keep it byte-identical anyway so the
+  agent's own prefix caching can apply.
+- The card goes last (stdin, or the prompt file). Never put timestamps, run ids or attempt
+  counters in the prefix.
 - When you change contracts mid-run, the prefix changes once and is cached again.
 
 ## 7. Known failure modes and mitigations

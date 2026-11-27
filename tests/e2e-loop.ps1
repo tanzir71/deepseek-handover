@@ -47,6 +47,7 @@ function New-TestRepo([string]$Name) {
             Copy-Item -LiteralPath $_.FullName -Destination $dest
         }
     }
+    $shipped = [System.IO.File]::ReadAllText((Join-Path $templates 'loop.config.json')) | ConvertFrom-Json
     $cfg = [ordered]@{
         harness = 'replay'; session_timeout_min = 5; max_session_restarts = 1; stop_after_blocked = 3
         harnesses = [ordered]@{
@@ -55,6 +56,7 @@ function New-TestRepo([string]$Name) {
                 args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $replay, '-Card', '{CARD_ID}', '-SolutionDir', $solutions)
                 env = [ordered]@{}
             }
+            ide = $shipped.harnesses.ide
         }
     }
     $run = Join-Path $dir 'handover/.run'
@@ -99,6 +101,26 @@ try {
     Assert-True ($prefix.Contains('# Executor rules') -and $prefix.Contains('## src/contracts/notes.ts')) 'prefix = executor rules + contracts'
     $st = Invoke-Native 'git' @('-C', $d1, 'status', '--porcelain')
     Assert-True ([string]::IsNullOrWhiteSpace($st.Out)) 'working tree still clean'
+    if ($r.Code -ne 0) { Write-Host $r.Out }
+
+    Write-Host "`n== Scenario 1b: the default ide harness needs no API key"
+    $shippedText = [System.IO.File]::ReadAllText((Join-Path $templates 'loop.config.json'))
+    Assert-True ((($shippedText | ConvertFrom-Json).harness) -eq 'ide') 'shipped loop.config.json defaults to the ide harness'
+    Assert-True ($shippedText -notmatch '\$\{env:|API_KEY|AUTH_TOKEN|BASE_URL') 'shipped loop.config.json sets no key, token or endpoint'
+    $r = Invoke-Loop $d1 @('-DryRun', '-Harness', 'ide')
+    Assert-True ($r.Code -eq 0) "ide dry run exits 0 (exit $($r.Code))"
+    Assert-True ($r.Out -match 'message to send: Read handover/\.run/PREFIX\.md.*handover/\.run/PROMPT-T001\.md') 'ide dry run prints the message for a new agent chat'
+    $loopArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $d1 'handover/run-loop.ps1'),
+                  '-ConfigPath', (Join-Path $d1 'handover/.run/replay.config.json'), '-Harness', 'ide')
+    Push-Location $d1
+    try {
+        $ErrorActionPreference = 'Continue'
+        $out = (@('' | & $psExe @loopArgs 2>&1 | ForEach-Object { "$_" }) -join "`n")
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+    } finally { Pop-Location }
+    Assert-True ($code -ne 0 -and $out -match 'interactive terminal') 'ide harness refuses to run without an interactive terminal'
+    Assert-True (-not (Test-Path (Join-Path $d1 'handover/STATE.json'))) 'no card state written by the refused run'
     if ($r.Code -ne 0) { Write-Host $r.Out }
 
     Write-Host "`n== Scenario 2: full run, every card passes and is committed"

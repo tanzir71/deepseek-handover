@@ -82,7 +82,7 @@ This copies the skill to `%USERPROFILE%\.claude\skills\deepseek-handover` (call 
 | Side | Needs |
 |---|---|
 | Planner (Claude) | Python 3.9+ for the planner scripts (standard library only). claude.ai's sandbox already has it |
-| Executor (your PC) | git, Windows PowerShell 5.1 or PowerShell 7, the app's toolchain (Node, pnpm, Rust...), Claude Code CLI (default harness) or Codex CLI, and a DeepSeek API key |
+| Executor (your PC) | git, Windows PowerShell 5.1 or PowerShell 7, the app's toolchain (Node, pnpm, Rust...), and a coding agent that already has access to the executor model: the agent in your IDE (default), or Claude Code / Codex CLI. The handover needs no API key |
 
 ## Use it
 
@@ -110,30 +110,32 @@ writes straight into the repo.
 Read `handover/00-OVERVIEW.md` and skim a few cards before you run anything. A worked example
 lives in `plugins/deepseek-handover/skills/deepseek-handover/assets/example/notes-cli/`.
 
-### 2. Set up the executor (once)
+### 2. The executor
 
-Install Claude Code (`npm install -g @anthropic-ai/claude-code`) and save your DeepSeek key as a
-user environment variable:
+There is nothing to set up in the handover. It never asks for, stores or passes an API key, an
+endpoint or a model name: the executor is a coding agent you have already configured with access
+to the model (DeepSeek V4.1 Flash, for example).
 
-```powershell
-[Environment]::SetEnvironmentVariable("DEEPSEEK_API_KEY", "<your key>", "User")
-# open a new terminal afterwards
-```
+The default harness is `ide`, the coding agent in your IDE. You run the loop in the IDE's
+terminal and the cards in the IDE's agent chat. For each card the loop prints a one-line message
+(also copied to the clipboard) that tells the agent to read the rules, the contracts and the
+card. Send it in a **new** chat, let the agent finish, then press Enter in the terminal and the
+loop runs its own gate. Use a new chat for every card and every retry. If your IDE has
+reasoning-effort or turn-limit settings, the loop prints the card's suggested values.
 
-You do not need to change your normal Claude Code settings. `handover/loop.config.json` passes
-DeepSeek's settings to each executor session only (from DeepSeek's Claude Code guide):
-`ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic`, `ANTHROPIC_AUTH_TOKEN` from
-`DEEPSEEK_API_KEY`, and every model slot pinned to `deepseek-flash` so nothing silently routes to
-the pricier `deepseek-v4-pro`.
-
-Each session runs `claude -p` with the card on stdin, rules and contracts appended to the system
-prompt (a byte-stable prefix that DeepSeek caches), `--permission-mode acceptEdits`, an allow-list
-that only permits file edits and the verify script, git history commands denied, `--max-turns`
-from the card budget and `--effort` from the card.
+To let the loop start the sessions itself, use `-Harness claude-code` or `-Harness codex` (or
+set `harness` in `handover/loop.config.json`). Those presets run the CLI headless with the model
+access it is already configured with; the loop adds no environment variables. Check that the CLI
+really points at the executor model first: a Claude Code that is not set up for DeepSeek runs the
+cards on its normal Claude model. The `claude-code` preset runs `claude -p` with the card on
+stdin, rules and contracts appended to the system prompt (a byte-stable prefix that DeepSeek
+caches), `--permission-mode acceptEdits`, an allow-list that only permits file edits and the
+verify script, git history commands denied, `--max-turns` from the card budget and `--effort`
+from the card.
 
 ### 3. Run
 
-From the repo root:
+From the repo root, in your IDE's terminal:
 
 ```powershell
 git add -A; git commit -m "handover: plan"     # the loop needs a clean working tree
@@ -146,7 +148,8 @@ For every card the loop:
 
 1. picks the first card whose dependencies have passed,
 2. renders `handover/.run/PROMPT-<ID>.md`,
-3. starts a fresh executor session (with a timeout),
+3. hands it to a fresh executor session: with `ide` it shows you the message for a new agent
+   chat and waits for Enter; with a CLI preset it starts the session itself, with a timeout,
 4. runs `verify.ps1` itself.
 
 On a pass it commits `<ID>: <title>`. On a fail it stashes the attempt (`git stash push -u`) and
@@ -158,7 +161,7 @@ attempts stay in `git stash list` and logs stay in `handover\.run\logs`.
 |---|---|
 | `run-loop.ps1 -MaxCards 3` | Stop after three cards |
 | `run-loop.ps1 -Card T004` | Run one specific card (its dependencies must have passed) |
-| `run-loop.ps1 -Harness codex` | Use another preset from `loop.config.json` |
+| `run-loop.ps1 -Harness claude-code` | Use another preset from `loop.config.json` (`claude-code`, `codex`) |
 | `next-task.ps1 -List` | Status table and the next ready card |
 | `verify.ps1 -Card T004` | Run one card's gate by hand |
 | `init.ps1` | Check tools and run the project's init commands |
@@ -178,14 +181,16 @@ the loop.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `harness` | `claude-code` | Preset used by the loop |
-| `session_timeout_min` | 30 | Wall-clock limit per executor session; the process tree is killed after it |
+| `harness` | `ide` | Preset used by the loop |
+| `session_timeout_min` | 30 | Wall-clock limit per CLI executor session; the process tree is killed after it (not enforced for `ide`) |
 | `max_session_restarts` | 1 | Fresh-session retries after a failed gate before BLOCKED |
 | `stop_after_blocked` | 2 | Stop after this many blocked cards in a row (usually a plan problem) |
-| `harnesses.<name>` | | `exe`, `args` (placeholders `{PREFIX_FILE}`, `{PROMPT_FILE}`, `{CARD_ID}`, `{MAX_TURNS}`, `{EFFORT}`), `prompt_mode` (`stdin` or `file-ref`), `env` (values may use `${env:NAME}`) |
+| `harnesses.<name>` | | Manual (IDE) presets: `"mode": "manual"` and `message`. CLI presets: `exe`, `args`, `prompt_mode` (`stdin` or `file-ref`), optional `env` (values may use `${env:NAME}`). Placeholders in `message` and `args`: `{PREFIX_FILE}`, `{PROMPT_FILE}`, `{CARD_ID}`, `{MAX_TURNS}`, `{EFFORT}` |
 
-The `codex` preset assumes you ran DeepSeek's Codex setup first
-([guide](https://api-docs.deepseek.com/quick_start/agent_integrations/codex/)); check
+No preset sets a key, endpoint or model. The `claude-code` and `codex` presets assume the CLI is
+already configured for the executor model (DeepSeek's
+[Claude Code](https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/) and
+[Codex](https://api-docs.deepseek.com/quick_start/agent_integrations/codex/) guides); check
 `codex exec --help` for your version and adjust its args.
 
 ## Repository layout
@@ -226,7 +231,11 @@ stashed, an executor-raised BLOCKED entry, and a tampered contract failing the g
   are starting heuristics. Calibrate them with your own first-attempt pass rate and BLOCKED count.
 - DeepSeek's benchmark numbers for V4.1 Flash are vendor-reported. The loop and drift failure
   modes come from issue trackers and community reports. See `docs/RESEARCH.md`.
-- By default the executor can only edit files and run the verify script. Dependency installs
-  belong in the skeleton card's verify list or in `project.init`, not in the executor's hands.
+- With the CLI presets the executor can only edit files and run the verify script. With `ide`,
+  your IDE agent's own permission settings apply; either way the scope gate rejects any change
+  outside the card's files. Dependency installs belong in the skeleton card's verify list or in
+  `project.init`, not in the executor's hands.
+- In `ide` mode the loop cannot cap turns or time. Stop a chat that loops or stalls, then press
+  Enter; the gate decides as usual.
 - Model names, prices and harness flags change. `references/deepseek-executor.md` is dated;
   re-check DeepSeek's docs before relying on a number.

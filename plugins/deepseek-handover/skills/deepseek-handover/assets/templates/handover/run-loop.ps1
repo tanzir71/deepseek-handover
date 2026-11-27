@@ -9,6 +9,13 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File handover\run-loop.ps1 -Card T003
 #   powershell -NoProfile -ExecutionPolicy Bypass -File handover\run-loop.ps1 -MaxCards 5
 #
+#   powershell -NoProfile -ExecutionPolicy Bypass -File handover\run-loop.ps1 -Harness claude-code
+#
+# The default harness ("ide", mode "manual") is the coding agent in your IDE, which already has
+# model access: for each card the loop prints a message to send in a new agent chat, waits for
+# Enter, then runs its own gate. Command harnesses (claude-code, codex) are started by the loop
+# with the model access their CLI is already configured with. No API key is needed or set here.
+#
 # Nothing is ever discarded: failed attempts are stashed with "git stash push -u", logs stay in
 # handover\.run\logs, and ledgers are committed.
 param(
@@ -47,6 +54,68 @@ function Get-HarnessPreset($Config, [string]$Name) {
     return $p.Value
 }
 
+function Test-ManualHarness($Preset) {
+    return ([string](Get-Prop $Preset 'mode' 'command') -eq 'manual')
+}
+
+function Get-HarnessLabel($Preset) {
+    if (Test-ManualHarness $Preset) { return 'your IDE agent, one new chat per card' }
+    return [string](Get-Prop $Preset 'exe' '')
+}
+
+function Get-SessionValues($CardObj) {
+    $id = [string]$CardObj.id
+    $budget = Get-Prop $CardObj 'budget'
+    $exec = Get-Prop $script:Graph 'executor'
+    $maxTurns = [int](Get-Prop $budget 'max_turns' (Get-Prop $exec 'max_turns' 40))
+    $effort = [string](Get-Prop $CardObj 'effort' (Get-Prop $exec 'default_effort' 'high'))
+    $map = @{
+        '{PREFIX_FILE}' = 'handover/.run/PREFIX.md'
+        '{PROMPT_FILE}' = "handover/.run/PROMPT-$id.md"
+        '{CARD_ID}'     = $id
+        '{MAX_TURNS}'   = [string]$maxTurns
+        '{EFFORT}'      = $effort
+    }
+    return [pscustomobject]@{ MaxTurns = $maxTurns; Effort = $effort; Map = $map }
+}
+
+function Expand-Placeholders([string]$Text, $Map) {
+    $v = $Text
+    foreach ($k in $Map.Keys) { $v = $v.Replace($k, $Map[$k]) }
+    return $v
+}
+
+function Get-ManualMessage($Preset, $Map) {
+    $default = 'Read handover/.run/PREFIX.md (your rules and the project contracts). Then read the card in {PROMPT_FILE} and execute it exactly.'
+    return (Expand-Placeholders ([string](Get-Prop $Preset 'message' $default)) $Map)
+}
+
+# Manual session: the user runs the card in a new chat of the agent in their IDE. That agent is
+# already configured with model access, so nothing here needs a key. The loop cannot enforce
+# max turns or the timeout in this mode; its own gate still decides pass or fail.
+function Invoke-ManualSession($Preset, [string]$Id, [int]$SessionNo, $Values) {
+    $message = Get-ManualMessage $Preset $Values.Map
+    $copied = $false
+    try { Set-Clipboard -Value $message -ErrorAction Stop; $copied = $true } catch { }
+    $log = Join-Path $script:LogDir "$Id-session-$SessionNo.log"
+    $started = Get-Date
+    Write-Host "[loop] $Id session $SessionNo runs in your IDE agent (suggested effort $($Values.Effort), turn budget $($Values.MaxTurns))."
+    Write-Host '  1. Open a NEW chat in your IDE agent. Never reuse the chat of another card or of a failed attempt.'
+    if ($copied) { Write-Host '  2. Send it this message (already copied to your clipboard):' } else { Write-Host '  2. Send it this message:' }
+    Write-Host ''
+    Write-Host "     $message"
+    Write-Host ''
+    Write-Host '  3. Let the agent work. Do not edit files or commit yourself; if it loops or stalls, stop it.'
+    $null = Read-Host '  4. When the agent has finished (or written a BLOCKED entry), press Enter here to run the gate'
+    $ended = Get-Date
+    Write-TextFile $log ("[handover] manual IDE session $SessionNo for $Id`n" +
+        "started: $($started.ToString('yyyy-MM-dd HH:mm:ss'))`n" +
+        "ended:   $($ended.ToString('yyyy-MM-dd HH:mm:ss'))`n" +
+        "message: $message`n" +
+        "The agent's transcript is in your IDE, not in this log.`n")
+    return [pscustomobject]@{ ExitCode = 0; TimedOut = $false; LogPath = $log; Output = '' }
+}
+
 function Get-PromptText($CardObj, [string]$Note) {
     $cardPath = Join-Path $script:HandoverDir ([string]$CardObj.file)
     $text = Read-TextFile $cardPath
@@ -69,23 +138,12 @@ function Save-LedgersAndState($State, [string]$Message) {
 
 function Invoke-Harness($Preset, $CardObj, [int]$SessionNo, [int]$TimeoutMin) {
     $id = [string]$CardObj.id
-    $budget = Get-Prop $CardObj 'budget'
-    $exec = Get-Prop $script:Graph 'executor'
-    $maxTurns = [int](Get-Prop $budget 'max_turns' (Get-Prop $exec 'max_turns' 40))
-    $effort = [string](Get-Prop $CardObj 'effort' (Get-Prop $exec 'default_effort' 'high'))
-    $map = @{
-        '{PREFIX_FILE}' = 'handover/.run/PREFIX.md'
-        '{PROMPT_FILE}' = "handover/.run/PROMPT-$id.md"
-        '{CARD_ID}'     = $id
-        '{MAX_TURNS}'   = [string]$maxTurns
-        '{EFFORT}'      = $effort
-    }
+    $values = Get-SessionValues $CardObj
+    if (Test-ManualHarness $Preset) { return (Invoke-ManualSession $Preset $id $SessionNo $values) }
+    $maxTurns = $values.MaxTurns
+    $effort = $values.Effort
     $argList = @()
-    foreach ($a in (ConvertTo-StringArray (Get-Prop $Preset 'args'))) {
-        $v = $a
-        foreach ($k in $map.Keys) { $v = $v.Replace($k, $map[$k]) }
-        $argList += $v
-    }
+    foreach ($a in (ConvertTo-StringArray (Get-Prop $Preset 'args'))) { $argList += (Expand-Placeholders $a $values.Map) }
     $envVars = @{ HANDOVER_CARD = $id }
     $envObj = Get-Prop $Preset 'env'
     if ($null -ne $envObj) {
@@ -129,7 +187,12 @@ function Invoke-OneCard($CardObj) {
             Write-Host "[dry-run] prompt: handover/.run/PROMPT-$id.md"
             Write-Host "[dry-run] prefix: handover/.run/PREFIX.md"
             $preset = Get-HarnessPreset $script:Config $script:HarnessName
-            Write-Host "[dry-run] harness: $script:HarnessName -> $($preset.exe) $((ConvertTo-StringArray (Get-Prop $preset 'args')) -join ' ')"
+            if (Test-ManualHarness $preset) {
+                Write-Host "[dry-run] harness: $script:HarnessName -> $(Get-HarnessLabel $preset)"
+                Write-Host "[dry-run] message to send: $(Get-ManualMessage $preset (Get-SessionValues $CardObj).Map)"
+            } else {
+                Write-Host "[dry-run] harness: $script:HarnessName -> $($preset.exe) $((ConvertTo-StringArray (Get-Prop $preset 'args')) -join ' ')"
+            }
             return 'dryrun'
         }
 
@@ -214,7 +277,7 @@ try {
     $script:Graph = Get-Graph
     $script:Config = Get-LoopConfig $ConfigPath
     $script:HarnessName = $Harness
-    if (-not $script:HarnessName) { $script:HarnessName = [string](Get-Prop $script:Config 'harness' 'claude-code') }
+    if (-not $script:HarnessName) { $script:HarnessName = [string](Get-Prop $script:Config 'harness' 'ide') }
     $script:State = Get-State
 
     Write-Step 'Preflight'
@@ -227,11 +290,18 @@ try {
         throw 'Commit or stash them first (for example: git stash push -u -m "before handover run").'
     }
     $preset = Get-HarnessPreset $script:Config $script:HarnessName
+    if (Test-ManualHarness $preset) {
+        if (-not $DryRun -and [Console]::IsInputRedirected) {
+            throw "Harness '$script:HarnessName' waits for you to press Enter after each card. Run the loop in an interactive terminal, for example your IDE's terminal."
+        }
+    } elseif (-not (Get-Prop $preset 'exe')) {
+        throw "Harness '$script:HarnessName' has no 'exe'. Set one, or set ""mode"": ""manual"" to run cards in your IDE agent."
+    }
     $envObj = Get-Prop $preset 'env'
     if ($null -ne $envObj) {
         foreach ($p in $envObj.PSObject.Properties) { $null = Resolve-EnvValue ([string]$p.Value) -Soft:$DryRun }
     }
-    Write-Host "[loop] harness: $script:HarnessName ($($preset.exe))"
+    Write-Host "[loop] harness: $script:HarnessName ($(Get-HarnessLabel $preset))"
 
     if (-not $SkipInit) {
         Write-Step 'Init'
