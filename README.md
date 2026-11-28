@@ -239,3 +239,17 @@ stashed, an executor-raised BLOCKED entry, and a tampered contract failing the g
   Enter; the gate decides as usual.
 - Model names, prices and harness flags change. `references/deepseek-executor.md` is dated;
   re-check DeepSeek's docs before relying on a number.
+
+<!-- claude-skills-index:start -->
+## Skills built with Claude
+
+Every Claude Code skill in this collection, kept in sync from [tanzir71/claude-skills](https://github.com/tanzir71/claude-skills).
+
+| Skill | What it does |
+|---|---|
+| [explainer-video](https://github.com/tanzir71/explainer-video) | Research a topic and build a 5–6 minute Remotion explainer in the light brand, with a cloned Speechify voiceover, analyst charts and Pexels media. |
+| [fireship-video](https://github.com/tanzir71/fireship-video) | Fireship-paced developer explainer in Remotion, in the dark brand: code focus, live terminals, architecture diagrams and kinetic callouts. |
+| [publish-video](https://github.com/tanzir71/publish-video) | Publish a finished video to YouTube and a Facebook Page with SEO titles, descriptions, chapters and tags, through the built-in browser. |
+| [social-post](https://github.com/tanzir71/social-post) | Daily content engine: research 316 sources, write copy and build brand posts in Figma from kit parts with fitted script-pattern fades. Runs from a scheduled task. |
+| [deepseek-handover](https://github.com/tanzir71/deepseek-handover) (this repo) | Plan a full app build for a cheaper executor model: frozen contracts, build and seam cards, checkpoints and a PowerShell run loop. |
+<!-- claude-skills-index:end -->
