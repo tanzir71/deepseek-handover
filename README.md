@@ -247,6 +247,7 @@ Every Claude Code skill in this collection, kept in sync from [tanzir71/claude-s
 
 | Skill | What it does |
 |---|---|
+| [tanziro-brand](https://github.com/tanzir71/tanziro-brand) | The Tanziro brand design system for any visual work: Figma tokens as CSS/TS/JSON, components, script patterns, icons, templates, a renderer and a brand linter. |
 | [explainer-video](https://github.com/tanzir71/explainer-video) | Research a topic and build a 5–6 minute Remotion explainer in the light brand, with a cloned Speechify voiceover, analyst charts and Pexels media. |
 | [fireship-video](https://github.com/tanzir71/fireship-video) | Fireship-paced developer explainer in Remotion, in the dark brand: code focus, live terminals, architecture diagrams and kinetic callouts. |
 | [publish-video](https://github.com/tanzir71/publish-video) | Publish a finished video to YouTube and a Facebook Page with SEO titles, descriptions, chapters and tags, through the built-in browser. |
